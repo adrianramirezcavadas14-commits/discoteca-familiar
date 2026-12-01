@@ -15,8 +15,8 @@
   const SQL_FILE = 'sql/discos_prestamos_y_pendientes.sql';
   const FAM = ['Papá', 'Mamá', 'María', 'Adrián'];
   const LIMIT = 5;
-  const TB = { loans: 'disc_loans', requests: 'disc_loan_requests', pending: 'disc_pending', people: 'book_people' };
-  const st = { loans: [], requests: [], pending: [], people: [], missing: false, error: '', loading: false, pendPerson: FAM[0], more: false, pick: { mode: null, person: null, owner: null }, cfg: null };
+  const TB = { loans: 'disc_loans', requests: 'disc_loan_requests', pending: 'disc_pending', people: 'book_people', favs: 'disc_favorites' };
+  const st = { loans: [], requests: [], pending: [], people: [], favs: [], favsMissing: false, missing: false, error: '', loading: false, pendPerson: FAM[0], more: false, pick: { mode: null, person: null, owner: null }, cfg: null };
 
   const $ = (q, el = document) => el.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -169,6 +169,15 @@
 .dxh-cover span{color:var(--muted)}
 @media(max-width:980px){.dxh-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.dxh-grid{grid-template-columns:1fr;gap:12px}.dxh-covers{grid-auto-columns:100px}.dxh-cover .dx-thumb{width:100px;height:100px}}
+#modal .detail-fav{background:#fff;color:#e5a93d;box-shadow:inset 0 0 0 2px #f2c14e;font-size:22px;line-height:1}
+#modal .detail-fav.on{background:#fff6d6;color:#e5a93d}
+#modal .detail-fav[hidden]{display:none!important}
+.dx-favs{margin-top:10px}
+.dx-fav-group{margin-top:12px}
+.dx-fav-group h4{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:16px}
+.dx-fav-group h4 i{width:11px;height:11px;border-radius:4px}
+.dx-fav-group h4 small{color:var(--muted)}
+#dxScan .scan-box{max-width:520px}
 #modal .detail-recommend{background:#fde8f1;box-shadow:inset 0 0 0 1px #f3b9d2;font-size:18px;color:inherit}
 #dxDialog .dx-dlg-actions .dx-btn.spotify{flex:1 1 100%;font-size:17px}
 .dx-btn:disabled{opacity:.5;cursor:default}
@@ -243,7 +252,7 @@
 .dx-tag.rec{background:#f3e8ff;color:#6b3fa0}
 .dx-tag.own{background:#e6f6ee;color:#1f7a52}
 .dx-seemore{width:100%;border:1px dashed #d8cbb6;border-radius:13px;background:#fffaf2;color:var(--ink);padding:11px;font:inherit;font-weight:900;min-height:44px;cursor:pointer}
-#dxPick .dx-search,#dxName input,#dxManual input{width:100%;border:1px solid #ded6ca;border-radius:13px;padding:12px 14px;font:inherit;font-size:16px;background:#fff;color:var(--ink)}
+#dxPick .dx-search,#dxName input,#dxManual input,#dxScanManual{width:100%;border:1px solid #ded6ca;border-radius:13px;padding:12px 14px;font:inherit;font-size:16px;background:#fff;color:var(--ink)}
 #dxPick .dx-results{display:grid;gap:8px;margin-top:12px;max-height:52vh;overflow:auto}
 .dx-res{display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;align-items:center;width:100%;border:1px solid var(--line);border-radius:14px;padding:7px;background:#fff;text-align:left;color:var(--ink);font:inherit;cursor:pointer}
 .dx-res .dx-thumb{width:52px;height:52px}
@@ -292,12 +301,95 @@
         <p class="dx-web-status" id="dxWebStatus" role="status" aria-live="polite"></p>
         <div class="dx-editions" id="dxWebResults"></div>
         <div class="dx-web-foot"><button type="button" class="dx-btn grey" id="dxWebMore" hidden>Cargar más ediciones</button><button type="button" class="dx-link" id="dxWebManual" hidden>¿No aparece? Apuntarlo solo con el nombre</button></div></div></div>
+      <div class="scan-modal" id="dxScan" role="dialog" aria-modal="true" aria-labelledby="dxScanTitle"><div class="scan-box"><button type="button" class="scan-close" data-dx-close>Cerrar</button><h2 id="dxScanTitle">Escanear un disco pendiente</h2><div class="scan-view"><video id="dxScanVideo" playsinline muted></video><div class="scan-guide" aria-hidden="true"></div></div><p id="dxScanMsg" class="dx-hint"></p><form class="dx-form" id="dxScanForm" novalidate><input id="dxScanManual" inputmode="numeric" autocomplete="off" placeholder="O escribe el código (EAN/UPC)" aria-label="Código de barras"><button type="submit" class="dx-btn">Buscar</button></form></div></div>
       <div class="scan-modal" id="dxName" role="dialog" aria-modal="true" aria-labelledby="dxNameTitle"><div class="edition-box"><button type="button" class="scan-close" data-dx-close>Cerrar</button><h2 id="dxNameTitle">¿Quién?</h2><p id="dxNameHint"></p><div class="dx-bookline" id="dxNameDisc"></div><h3>De la familia</h3><div class="dx-chips" id="dxNameFam"></div><div id="dxNameSavedWrap" hidden><h3>Otras personas</h3><div class="dx-chips" id="dxNameSaved"></div></div><form class="dx-form" id="dxNameForm" novalidate><input id="dxNameInput" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="O escribe otro nombre…" aria-label="Otro nombre"><button type="submit" class="dx-btn">Usar este nombre</button></form><p class="dx-err" id="dxNameErr" role="alert"></p></div></div>
       <div class="scan-modal" id="dxDialog" role="dialog" aria-modal="true" aria-labelledby="dxDlgTitle"><div class="edition-box"><h2 id="dxDlgTitle"></h2><div id="dxDlgBody"></div><div class="dx-dlg-actions" id="dxDlgActions"></div></div></div>`);
     return true;
   }
 
   /* ---------- Recomendar desde la ficha del disco ---------- */
+  /* ---------- Favoritos (estrella en la ficha del disco) ---------- */
+  const favKey = (d) => discKey(d);
+  const isFav = (d, who) => st.favs.some((f) => f.person === who && f.disc_key === favKey(d));
+  /** Adrián solo puede marcar los suyos; Invitado no marca; el resto, cualquiera. */
+  function canFav(d, who) {
+    if (!FAM.includes(who)) return false;
+    if (who === 'Adrián') return ownersOf(d).includes('Adrián');
+    return true;
+  }
+  async function refreshFavs() {
+    try { st.favs = await selectAll(TB.favs); st.favsMissing = false; } catch (e) { st.favsMissing = !!e.missing; if (!e.missing) console.warn('[Discoteca] Favoritos:', e.message); }
+    paintStar();
+    paintFavs();
+  }
+  function currentDisc() {
+    // eslint-disable-next-line no-undef
+    try { return discs()[currentAlbumIndex] || null; } catch { return null; }
+  }
+  function paintStar() {
+    const b = $('#modal .detail-fav');
+    if (!b) return;
+    const d = currentDisc();
+    const who = hogarUser();
+    const show = !!d && !st.favsMissing && canFav(d, who);
+    b.hidden = !show;
+    if (!show) return;
+    const on = isFav(d, who);
+    b.classList.toggle('on', on);
+    b.textContent = on ? '★' : '☆';
+    b.setAttribute('aria-pressed', String(on));
+    b.title = on ? 'Quitar de favoritos' : 'Marcar como favorito';
+    b.setAttribute('aria-label', b.title);
+  }
+  async function toggleFav() {
+    const d = currentDisc();
+    const who = hogarUser();
+    if (!d || !canFav(d, who)) return;
+    const k = favKey(d);
+    const prev = st.favs.find((f) => f.person === who && f.disc_key === k);
+    const b = $('#modal .detail-fav');
+    if (b) b.disabled = true;
+    try {
+      if (prev) { await remove(TB.favs, prev.id); st.favs = st.favs.filter((f) => f.id !== prev.id); toast('Quitado de favoritos'); }
+      else {
+        const row = await insert(TB.favs, { id: uuid(), person: who, ...snapshot(d) });
+        st.favs.push(row);
+        toast('⭐ Añadido a tus favoritos');
+      }
+    } catch (e) { toast(e.duplicate ? 'Ya estaba en favoritos.' : e.message, 4000); await refreshFavs(); }
+    if (b) b.disabled = false;
+    paintStar();
+    paintFavs();
+  }
+  function addFavButton() {
+    const box = $('#modal .detail-actions');
+    if (!box || box.querySelector('.detail-fav')) return;
+    box.insertAdjacentHTML('afterbegin', '<button class="ico detail-fav" type="button" hidden aria-pressed="false">☆</button>');
+    box.querySelector('.detail-fav').addEventListener('click', toggleFav);
+    const modal = $('#modal');
+    if (modal) new MutationObserver(() => { if (modal.classList.contains('open')) paintStar(); }).observe(modal, { attributes: true, attributeFilter: ['class'] });
+    window.addEventListener('hogar-user', paintStar);
+  }
+  /** Sección «Álbumes favoritos» en El rincón de los números. */
+  function paintFavs() {
+    const stats = $('#stats');
+    if (!stats) return;
+    let sec = $('#dxFavs');
+    if (!sec) {
+      stats.insertAdjacentHTML('beforeend', '<section class="dx-favs" id="dxFavs"></section>');
+      sec = $('#dxFavs');
+      sec.addEventListener('click', (e) => {
+        const o = e.target.closest('[data-dx-open]');
+        if (o) { const d = discByKey(o.dataset.dxOpen); const fn = openAlbumSafe(); if (d && fn) fn(d); else toast('Ese disco ya no está tal cual en la colección.'); }
+      });
+    }
+    if (st.favsMissing) { sec.innerHTML = `<h3 class="dx-sub">⭐ Álbumes favoritos</h3><div class="dx-note">Falta preparar los favoritos en Supabase: ejecuta ${esc(SQL_FILE)}.</div>`; return; }
+    const groups = FAM.map((p) => [p, st.favs.filter((f) => f.person === p).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))]).filter(([, l]) => l.length);
+    sec.innerHTML = `<h3 class="dx-sub">⭐ Álbumes favoritos <small>${plural(st.favs.length, 'álbum', 'álbumes')}</small></h3>
+      ${groups.length ? groups.map(([p, l]) => `<div class="dx-fav-group"><h4><i style="background:${esc(colorOf(p))}"></i>${esc(p)} <small>${l.length}</small></h4><div class="dxh-covers">${l.map((f) => `<button type="button" class="dxh-cover" data-dx-open="${esc(f.disc_key)}" title="${esc(f.album)}">${thumb(coverFor(f), f.album, '', 'big')}<b>${esc(f.album || 'Sin título')}</b><span>${esc(f.artist || '')}</span></button>`).join('')}</div></div>`).join('')
+        : '<div class="dx-empty">Todavía no hay favoritos. Abre un disco en el buscador y toca la estrella ☆.</div>'}`;
+  }
+
   function addRecommendButton() {
     const box = $('#modal .detail-actions');
     if (!box || box.querySelector('.detail-recommend')) return;
@@ -491,7 +583,7 @@
     const body = st.loading && !st.pending.length ? '<div class="dx-empty">Cargando…</div>'
       : list.length ? shown.map(pendRow).join('') + (list.length > LIMIT ? `<button type="button" class="dx-seemore" data-dx-more aria-expanded="${st.more}">${st.more ? 'Ver menos ▲' : `Ver más (${list.length - LIMIT} más) ▼`}</button>` : '')
         : `<div class="wishlist-empty">${esc(person)} no tiene álbumes pendientes. Apunta uno o recomiéndaselo.</div>`;
-    grid.innerHTML = (st.error ? grid.innerHTML : '') + `<section class="wishlist-card dx-pend" data-owner="${esc(person)}"><div class="wishlist-card-head"><div class="wishlist-person"><i class="wishlist-dot" style="background:${esc(colorOf(person))}"></i><h3>${esc(person)}</h3><span class="wishlist-count">${plural(list.length, 'álbum', 'álbumes')}</span></div><div class="wishlist-add-group"><button type="button" class="wishlist-add" data-dx-addhome="${esc(person)}">💿 De casa</button><button type="button" class="wishlist-add scan" data-dx-addother="${esc(person)}">🌍 Buscar en internet</button></div></div>
+    grid.innerHTML = (st.error ? grid.innerHTML : '') + `<section class="wishlist-card dx-pend" data-owner="${esc(person)}"><div class="wishlist-card-head"><div class="wishlist-person"><i class="wishlist-dot" style="background:${esc(colorOf(person))}"></i><h3>${esc(person)}</h3><span class="wishlist-count">${plural(list.length, 'álbum', 'álbumes')}</span></div><div class="wishlist-add-group"><button type="button" class="wishlist-add" data-dx-addhome="${esc(person)}">💿 De casa</button><button type="button" class="wishlist-add scan" data-dx-addother="${esc(person)}">🌍 Buscar en internet</button><button type="button" class="wishlist-add scan" data-dx-scan="${esc(person)}">📷 Escanear</button></div></div>
       <p class="dx-hint">Si lo apunta ${esc(person)}, es un pendiente suyo; si lo apunta otra persona, es una recomendación. Si no está en casa, búscalo en internet y elige la edición. Toca un álbum para marcarlo como escuchado o quitarlo.</p>
       <div class="dx-items">${body}</div></section>`;
   }
@@ -622,14 +714,14 @@
   }
 
   /* ---------- Buscar en internet (MusicBrainz y Discogs) ---------- */
-  const web = { person: null, album: '', artist: '', page: 0, results: [], more: { mb: false, dg: false }, busy: false };
+  const web = { person: null, barcode: '', album: '', artist: '', page: 0, results: [], more: { mb: false, dg: false }, busy: false };
   const formatToCategory = (f) => { const t = nrm(f); return /vinyl|vinilo|lp\b|12"|7"/.test(t) ? 'Vinilo' : /cassette|casete|cinta/.test(t) ? 'Cassette' : /\bcd\b|cdr|sacd/.test(t) ? 'CD' : (f ? String(f).slice(0, 40) : null); };
   const timed = (url, opts = {}, ms = 12000) => { const c = new AbortController(); const tm = setTimeout(() => c.abort(), ms); return fetch(url, { ...opts, signal: c.signal }).finally(() => clearTimeout(tm)); };
   const discogsToken = () => { try { return (localStorage.getItem('discogsToken') || '').trim(); } catch { return ''; } };
 
   async function searchMusicBrainz(album, artist, page) {
     const qq = (v) => `"${String(v).replace(/["\\]/g, ' ').trim()}"`;
-    const q = [album && `release:${qq(album)}`, artist && `artist:${qq(artist)}`].filter(Boolean).join(' AND ');
+    const q = web.barcode ? `barcode:${web.barcode}` : [album && `release:${qq(album)}`, artist && `artist:${qq(artist)}`].filter(Boolean).join(' AND ');
     const res = await timed(`https://musicbrainz.org/ws/2/release/?query=${encodeURIComponent(q)}&fmt=json&limit=12&offset=${page * 12}`, { headers: { Accept: 'application/json' } });
     if (!res.ok) throw new Error(res.status === 503 ? 'MusicBrainz está ocupado, prueba en unos segundos' : `MusicBrainz ${res.status}`);
     const js = await res.json().catch(() => { throw new Error('MusicBrainz ha devuelto una respuesta no válida'); });
@@ -652,8 +744,11 @@
     const token = discogsToken();
     if (!token) return Object.assign([], { more: false, skipped: true });
     const u = new URL('https://api.discogs.com/database/search');
-    if (album) u.searchParams.set('release_title', album);
-    if (artist) u.searchParams.set('artist', artist);
+    if (web.barcode) u.searchParams.set('barcode', web.barcode);
+    else {
+      if (album) u.searchParams.set('release_title', album);
+      if (artist) u.searchParams.set('artist', artist);
+    }
     u.searchParams.set('type', 'release');
     u.searchParams.set('per_page', '12');
     u.searchParams.set('page', String(page + 1));
@@ -677,8 +772,9 @@
     return out;
   }
 
-  function openWeb(person, album = '', artist = '') {
+  function openWeb(person, album = '', artist = '', barcode = '') {
     web.person = person;
+    web.barcode = barcode;
     $('#dxWebTitle').textContent = `Buscar un álbum para ${person}`;
     $('#dxWebHint').textContent = `Buscamos en MusicBrainz${discogsToken() ? ' y Discogs' : ''}. Elige la edición (portada, año, formato) que quieres apuntar.`;
     $('#dxWebAlbum').value = album;
@@ -690,7 +786,36 @@
     close($('#dxPick'));
     open($('#dxWeb'));
     setTimeout(() => $('#dxWebAlbum').focus(), 80);
-    if (album.trim().length >= 2) runWeb(true);
+    if (barcode) { $('#dxWebTitle').textContent = `Código ${barcode} · para ${person}`; runWeb(true); }
+    else if (album.trim().length >= 2) runWeb(true);
+  }
+
+  /* ---------- Escanear un código de barras (Álbumes pendientes) ---------- */
+  const scanSt = { person: null, busy: false };
+  function openScan(person) {
+    if (st.missing) { toast(`Falta ejecutar ${SQL_FILE} en Supabase.`, 4000); return; }
+    if (!window.HogarScanner) { toast('El lector de códigos no está disponible en este navegador.', 4000); return; }
+    scanSt.person = person;
+    scanSt.busy = false;
+    $('#dxScanMsg').textContent = 'Apunta al código de barras del disco.';
+    $('#dxScanManual').value = '';
+    open($('#dxScan'));
+    window.HogarScanner.start($('#dxScanVideo'), (code) => onScanCode(code)).catch((e) => {
+      $('#dxScanMsg').textContent = `${window.HogarScanner.errorText ? window.HogarScanner.errorText(e) : e.message} Puedes escribir el código a mano.`;
+    });
+  }
+  function closeScan() { try { window.HogarScanner?.stop(); } catch { /* nada */ } close($('#dxScan')); }
+  async function onScanCode(raw) {
+    const code = String(raw || '').replace(/\D/g, '');
+    if (scanSt.busy || code.length < 8) return;
+    scanSt.busy = true;
+    closeScan();
+    const person = scanSt.person;
+    // ¿Está en casa?
+    const home = discs().find((d) => String(d.barcode || '').replace(/\D/g, '') === code);
+    if (home) { await addPending(snapshot(home), person, true); return; }
+    toast(`🔎 Buscando el código ${code}…`, 2500);
+    openWeb(person, '', '', code);
   }
   function setWebStatus(text, err = false) { const el = $('#dxWebStatus'); el.textContent = text; el.classList.toggle('err', !!err); }
 
@@ -699,7 +824,7 @@
     if (reset) {
       web.album = $('#dxWebAlbum').value.replace(/\s+/g, ' ').trim();
       web.artist = $('#dxWebArtist').value.replace(/\s+/g, ' ').trim();
-      if (!web.album && !web.artist) { setWebStatus('Escribe el álbum, el artista o los dos.', true); return; }
+      if (!web.barcode && !web.album && !web.artist) { setWebStatus('Escribe el álbum, el artista o los dos.', true); return; }
       web.page = 0;
       web.results = [];
       web.more = { mb: true, dg: true };
@@ -932,6 +1057,8 @@
       if (h) return openPick('pend', { person: h.dataset.dxAddhome });
       const o = t.closest('[data-dx-addother]');
       if (o) return openWeb(o.dataset.dxAddother);
+      const sc = t.closest('[data-dx-scan]');
+      if (sc) return openScan(sc.dataset.dxScan);
       const it = t.closest('[data-dx-pend]');
       if (it) openPendingItem(it.dataset.dxPend);
     });
@@ -946,7 +1073,9 @@
       const q = $('#dxPickQ').value.trim();
       openWeb(st.pick.person, q);
     });
-    $('#dxWebForm').addEventListener('submit', (e) => { e.preventDefault(); runWeb(true); });
+    $('#dxWebForm').addEventListener('submit', (e) => { e.preventDefault(); web.barcode = ''; runWeb(true); });
+    $('#dxScan').addEventListener('click', (e) => { if (e.target.id === 'dxScan' || e.target.closest('[data-dx-close]')) closeScan(); });
+    $('#dxScanForm').addEventListener('submit', (e) => { e.preventDefault(); onScanCode($('#dxScanManual').value); });
     $('#dxWebMore').addEventListener('click', () => runWeb(false));
     $('#dxWebManual').addEventListener('click', addManual);
     $('#dxWeb').addEventListener('click', (e) => {
@@ -980,6 +1109,9 @@
     injectStyles();
     bind();
     addRecommendButton();
+    addFavButton();
+    refreshFavs();
+    document.querySelectorAll('#drawer .navbtn[data-page="stats"]').forEach((b) => b.addEventListener('click', () => refreshFavs()));
     // La discoteca se abre en «Inicio».
     document.querySelectorAll('.navbtn').forEach((x) => x.classList.toggle('active', x.dataset.page === 'discHome'));
     document.querySelectorAll('main.wrap > .page').forEach((x) => x.classList.toggle('active', x.id === 'discHome'));
