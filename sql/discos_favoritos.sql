@@ -13,9 +13,17 @@ create table if not exists public.disc_favorites (
   cover       text check (cover is null or char_length(cover) <= 2000),
   owners      text[] not null default '{}',
   created_at  timestamptz not null default now(),
-  -- Adrián solo puede tener como favoritos discos que sean suyos
-  constraint disc_favorites_adrian_suyos check (person <> 'Adrián' or 'Adrián' = any (owners))
+  -- Cada persona solo puede tener como favoritos discos que sean suyos
+  constraint disc_favorites_suyos check (person = any (owners))
 );
+-- Si ya se ejecutó la versión anterior de este archivo: se cambia la regla (no borra datos).
+alter table public.disc_favorites drop constraint if exists disc_favorites_adrian_suyos;
+delete from public.disc_favorites where not (person = any (owners));
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'disc_favorites_suyos') then
+    alter table public.disc_favorites add constraint disc_favorites_suyos check (person = any (owners));
+  end if;
+end $$;
 create unique index if not exists disc_favorites_uniq on public.disc_favorites (person, disc_key);
 
 alter table public.disc_favorites enable row level security;

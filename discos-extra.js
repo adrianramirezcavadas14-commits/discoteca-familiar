@@ -311,11 +311,9 @@
   /* ---------- Favoritos (estrella en la ficha del disco) ---------- */
   const favKey = (d) => discKey(d);
   const isFav = (d, who) => st.favs.some((f) => f.person === who && f.disc_key === favKey(d));
-  /** Adrián solo puede marcar los suyos; Invitado no marca; el resto, cualquiera. */
+  /** Cada persona solo puede marcar como favoritos sus propios discos; Invitado, ninguno. */
   function canFav(d, who) {
-    if (!FAM.includes(who)) return false;
-    if (who === 'Adrián') return ownersOf(d).includes('Adrián');
-    return true;
+    return FAM.includes(who) && ownersOf(d).includes(who);
   }
   async function refreshFavs() {
     try { st.favs = await selectAll(TB.favs); st.favsMissing = false; } catch (e) { st.favsMissing = !!e.missing; if (!e.missing) console.warn('[Discoteca] Favoritos:', e.message); }
